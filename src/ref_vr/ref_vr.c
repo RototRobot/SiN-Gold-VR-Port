@@ -965,48 +965,58 @@ static int is_crosshair(const char *name)
    window. Worked out once the view is the eye's, in vr_RenderFrame. */
 static float g_crosshair_dx, g_crosshair_dy;
 static int g_crosshair_placed;
+static float g_crosshair2_dx, g_crosshair2_dy; /* the other hand's pistol, held akimbo */
+static int g_crosshair2_placed;
 
-static void place_crosshair(const refdef_t *fd)
+/* Where a weapon pointing along forward puts the crosshair on the HUD panel. */
+static int crosshair_for(const refdef_t *fd, const float forward[3], float *dx, float *dy)
 {
-	float origin[3], forward[3], axis[3][3];
+	float axis[3][3];
 	float ahead, right, up;
-
-	g_crosshair_placed = 0;
-	if (!vr_weapon_world_aim(origin, forward))
-	{
-		return;
-	}
 
 	vr_angles_to_axis(fd->viewangles, axis);
 	ahead = forward[0] * axis[0][0] + forward[1] * axis[0][1] + forward[2] * axis[0][2];
 	if (ahead < 0.2f)
 	{
-		return; /* the gun is pointing away from the view: no crosshair to draw */
+		return 0; /* the gun is pointing away from the view: no crosshair to draw */
 	}
 
 	right = -(forward[0] * axis[1][0] + forward[1] * axis[1][1] + forward[2] * axis[1][2]);
 	up = forward[0] * axis[2][0] + forward[1] * axis[2][1] + forward[2] * axis[2][2];
-	g_crosshair_placed = vr_gl_panel_offset(right / ahead, up / ahead, &g_crosshair_dx, &g_crosshair_dy);
+	return vr_gl_panel_offset(right / ahead, up / ahead, dx, dy);
 }
 
-/* 0 to leave the pic out, 1 to draw it where dx, dy say. */
-static int crosshair_at(const char *name, int *dx, int *dy)
+static void place_crosshair(const refdef_t *fd)
+{
+	float origin[3], forward[3];
+
+	g_crosshair_placed = vr_weapon_world_aim(origin, forward) &&
+		crosshair_for(fd, forward, &g_crosshair_dx, &g_crosshair_dy);
+	g_crosshair2_placed = vr_weapon_akimbo() && vr_weapon_world_aim_other(origin, forward) &&
+		crosshair_for(fd, forward, &g_crosshair2_dx, &g_crosshair2_dy);
+}
+
+/* 0 to leave the pic out, 1 to draw it where dx, dy say. which is 0 for the
+   weapon's crosshair, 1 for the second one an akimbo pistol has. */
+static int crosshair_at(const char *name, int which, int *dx, int *dy)
 {
 	float mode = vr_crosshair ? vr_crosshair->value : 1.0f;
+	int placed = which ? g_crosshair2_placed : g_crosshair_placed;
+	float x = which ? g_crosshair2_dx : g_crosshair_dx, y = which ? g_crosshair2_dy : g_crosshair_dy;
 
 	*dx = *dy = 0;
 	if (!vr_weapon_in_hand() || !is_crosshair(name) || mode >= 2.0f)
 	{
-		return 1; /* not ours to move, or asked for where SiN puts it */
+		return !which; /* not ours to move, or asked for where SiN puts it */
 	}
 
-	if (mode == 0.0f || !g_crosshair_placed)
+	if (mode == 0.0f || !placed)
 	{
 		return 0;
 	}
 
-	*dx = (int)(g_crosshair_dx + (g_crosshair_dx < 0.0f ? -0.5f : 0.5f));
-	*dy = (int)(g_crosshair_dy + (g_crosshair_dy < 0.0f ? -0.5f : 0.5f));
+	*dx = (int)(x + (x < 0.0f ? -0.5f : 0.5f));
+	*dy = (int)(y + (y < 0.0f ? -0.5f : 0.5f));
 	return 1;
 }
 
@@ -1016,7 +1026,11 @@ static void vr_DrawPic(int x, int y, const char *name)
 
 	record_call(RE_DRAW_PIC);
 	note_pic(name);
-	if (crosshair_at(name, &dx, &dy))
+	if (crosshair_at(name, 0, &dx, &dy))
+	{
+		((re_draw_pic_t)g_real_slot[RE_DRAW_PIC])(x + dx, y + dy, name);
+	}
+	if (crosshair_at(name, 1, &dx, &dy))
 	{
 		((re_draw_pic_t)g_real_slot[RE_DRAW_PIC])(x + dx, y + dy, name);
 	}
@@ -1028,7 +1042,11 @@ static void vr_DrawStretchPic(int x, int y, int width, int height, const char *n
 
 	record_call(RE_DRAW_STRETCH_PIC);
 	note_pic(name);
-	if (crosshair_at(name, &dx, &dy))
+	if (crosshair_at(name, 0, &dx, &dy))
+	{
+		((re_draw_stretch_pic_t)g_real_slot[RE_DRAW_STRETCH_PIC])(x + dx, y + dy, width, height, name);
+	}
+	if (crosshair_at(name, 1, &dx, &dy))
 	{
 		((re_draw_stretch_pic_t)g_real_slot[RE_DRAW_STRETCH_PIC])(x + dx, y + dy, width, height, name);
 	}

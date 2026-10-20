@@ -122,6 +122,10 @@ int vr_weapon_world_aim(float origin[3], float forward[3]);
    down, which sizes the weapon while it is being adjusted. */
 void vr_weapon_adjust_button(int down);
 void vr_weapon_adjust_stick(float y);
+
+/* The other hand's stick, up or down, which sizes the other hand drawn beside the
+   weapon while it is being adjusted (vr_other_hand_scale). */
+void vr_weapon_adjust_other_stick(float y);
 int vr_weapon_adjusting(void);
 
 /*
@@ -140,5 +144,15 @@ int vr_weapon_steady(int down);
  * buzz in the hand that punched.
  */
 void vr_weapon_feedback(int kind, int hand, float strength);
+
+/* Akimbo (vr_akimbo, on by default): the dual magnums are out, a pistol in each
+   hand, and each trigger fires its own. vr_weapon_trigger says a trigger went
+   down or up, for the game to know whose pistol a shot is. */
+int vr_weapon_akimbo(void);
+void vr_weapon_trigger(int hand, int down);
+
+/* The other hand's half of a weapon held in both, in the world, as drawn: what
+   its own crosshair follows. Returns 0 if there is none this frame. */
+int vr_weapon_world_aim_other(float origin[3], float forward[3]);
 
 #endif /* VR_WEAPON_H */

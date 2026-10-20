@@ -21,7 +21,7 @@
 #ifndef SINVR_POSES_H
 #define SINVR_POSES_H
 
-#define SINVR_POSES_VERSION 3
+#define SINVR_POSES_VERSION 4
 #define SINVR_HAND_LEFT 0
 #define SINVR_HAND_RIGHT 1
 
@@ -39,6 +39,14 @@
    has the hand's own movement already, and breathing under it makes lining the
    two up harder. */
 #define SINVR_WEAPON_STILL 0x4
+
+/* Version 4. The dual magnums held akimbo, a pistol in each hand: each trigger
+   fires the pistol in its own hand (from weapon_hand_*). Which triggers are held
+   now, and which was pulled last, so the game knows whose pistol a shot is. */
+#define SINVR_AKIMBO 0x8
+#define SINVR_TRIGGER_LEFT 0x10
+#define SINVR_TRIGGER_RIGHT 0x20
+#define SINVR_LAST_TRIGGER_LEFT 0x40
 
 typedef struct
 {
@@ -73,6 +81,13 @@ typedef struct
 	float punch_origin[2][3];
 	float punch_dir[2][3];
 	float punch_speed[2];
+
+	/* Version 4. A weapon in both hands, one half in each - the dual magnums: each
+	   hand's copy of the model, as weapon_* above is the gun hand's. */
+	int weapon_hand_valid[2];
+	float weapon_hand_origin[2][3];
+	float weapon_hand_angles[2][3];
+	float weapon_hand_scale[2];
 } sinvr_poses_t;
 
 /* ref_vr.dll's export. NULL if it speaks a different version. */

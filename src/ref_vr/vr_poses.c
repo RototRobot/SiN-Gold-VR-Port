@@ -18,6 +18,8 @@ void vr_poses_begin(float units_per_metre)
 	poses.hand_valid[SINVR_HAND_LEFT] = 0;
 	poses.hand_valid[SINVR_HAND_RIGHT] = 0;
 	poses.weapon_valid = 0;
+	poses.weapon_hand_valid[SINVR_HAND_LEFT] = 0;
+	poses.weapon_hand_valid[SINVR_HAND_RIGHT] = 0;
 	poses.flags = 0;
 }
 
@@ -47,6 +49,19 @@ void vr_poses_weapon(const float origin[3], const float angles[3], float scale, 
 	poses.weapon_scale = scale;
 	poses.flags = flags;
 	poses.weapon_valid = 1;
+}
+
+void vr_poses_weapon_hand(int hand, const float origin[3], const float angles[3], float scale)
+{
+	if (hand != SINVR_HAND_LEFT && hand != SINVR_HAND_RIGHT)
+	{
+		return;
+	}
+
+	memcpy(poses.weapon_hand_origin[hand], origin, sizeof(poses.weapon_hand_origin[hand]));
+	memcpy(poses.weapon_hand_angles[hand], angles, sizeof(poses.weapon_hand_angles[hand]));
+	poses.weapon_hand_scale[hand] = scale;
+	poses.weapon_hand_valid[hand] = 1;
 }
 
 void vr_poses_punch(int hand, const float origin[3], const float dir[3], float speed)

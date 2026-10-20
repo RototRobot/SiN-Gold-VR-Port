@@ -14,6 +14,8 @@ void vr_poses_begin(float units_per_metre);
 void vr_poses_head(const float origin[3], const float angles[3]);
 void vr_poses_hand(int hand, const float origin[3], const float angles[3]);
 void vr_poses_weapon(const float origin[3], const float angles[3], float scale, int flags);
+/* Each hand's half of a weapon held in both (the dual magnums). */
+void vr_poses_weapon_hand(int hand, const float origin[3], const float angles[3], float scale);
 
 /* A punch thrown with a hand. Kept, and counted, until the next one from the
    same hand: it is an event, and the game reads the block ten times a second. */

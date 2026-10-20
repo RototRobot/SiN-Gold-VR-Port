@@ -95,6 +95,8 @@ all come from the runtime.
   `vr_swap_sticks` to move with the right stick in either handed mode.
 - **Haptics** for shots, punches and the quantum destabilizer's charge.
 - **Left-handed mode**: the mirror image of all of it.
+- **Akimbo dual magnums**: a pistol in each hand, each trigger firing its own, each with its own
+  crosshair.
 - **Wages of Sin's own weapons** too: the dual magnums in both hands, a guided missile steered with
   your hand or your head, and the rest.
 
@@ -194,7 +196,8 @@ Defaults for right-handed play, on Touch-style controllers (Reverb G2, Quest, Ri
 | B | Switch the weapon's mode (SiN's right mouse button), for weapons that have two |
 | Y | Use the inventory item you have selected: the flashlight, the goggles, a powerup (pick it from the hip menu below) |
 | Left grip | Run (walk, with `cl_run 1`); at a long gun's fore-end, hold it in both hands |
-| **Right grip, held** | **Move the weapon in your hand; push the right stick up / down to resize it** |
+| **Right grip, held** | **Move the weapon in your hand; push the right stick up / down to resize it**, and the left stick up / down to resize your other hand |
+| Left trigger, with the dual magnums out | Fire the left pistol (`vr_akimbo`) |
 | Right hand over your right / left shoulder, right grip: a tap | Next / previous weapon |
 | Right hand over a shoulder, right grip: **held** | **The weapon menu**: right trigger steps along, take your hand away from the shoulder to switch to the one picked, let go of the grip there to cancel |
 | Right hand at your right hip, right grip | The magnum |
@@ -216,7 +219,9 @@ Every weapon starts from a measured guess at where your hand holds it, so this i
 guns you use. Hold the weapon and **squeeze and hold the grip of that hand** for about a second: the
 weapon stops following your hand and your controllers appear - a cross where each hand holds and a
 line along where it points. **Move your hand** to hold it the way you want, **push the same hand's
-stick up or down to resize it**, then **let go of the grip**. It is remembered per weapon. With the gun hand's grip held, squeezing the other hand's grip sets the fore-end there.
+stick up or down to resize it**, then **let go of the grip**. It is remembered per weapon. While you
+hold it, **the other stick resizes your other hand** - the one drawn beside the gun - which is
+remembered for all weapons (`vr_other_hand_scale`). With the gun hand's grip held, squeezing the other hand's grip sets the fore-end there.
 `vr_weapon_reset 1` puts the weapon in hand back to its first guess.
 
 ### Two hands on a long gun
@@ -295,6 +300,9 @@ on), bindable to any console command.
 | `vr_grip_<weapon>` | empty | Where that weapon sits in the hand: offset, angles and size. The grip button writes it; empty means the measured guess. |
 | `vr_two_hand` | 1 | The other hand's grip, squeezed at a long weapon's fore-end, holds it in both hands. 0 leaves that grip only running. |
 | `vr_other_hand` | 1 | Draw the hand without the weapon, as the fists' arm for that hand, placed the way the fists are. 0 leaves it out. |
+| `vr_other_hand_scale` | 1 | The size of that other hand against the fists' own. The other stick sets it while you adjust a weapon. |
+| `vr_other_hand_follow` | 0 | 1 also grows or shrinks the other hand with the weapon: a gun made 20% bigger than its first guess brings the hand 20% bigger too. |
+| `vr_akimbo` | 1 | With Wages of Sin's dual magnums out, each trigger fires the pistol in its own hand, one round a pull, and the second pistol has its own crosshair; both triggers held fire them in turn. The other trigger is not `use` while they are out. 0 fires them both from the gun hand's trigger, as the game does. |
 | `vr_weapon_fill` | 1 | Rebuild the side of each gun that SiN never made - its right side, which the original camera never saw - as its left side reflected. 0 shows the guns as they were built. |
 | `vr_fill_<weapon>` | 1, 0 for the chaingun | The same for one weapon, for any that look wrong mirrored. The chaingun is off: it has a box on its left side only. |
 | `vr_weapon_idle` | 0 | The weapon's idle animation - breathing and swaying - is held still, since the weapon already moves with your hand. 1 lets it play. Firing, reloading and switching still animate. |

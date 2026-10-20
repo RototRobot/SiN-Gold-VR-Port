@@ -74,7 +74,9 @@ and A/X on their own)
   let go of the grip in the holster to cancel (vr_holster_invert 1 swaps these two)
   Right stick click     menu          Left stick, twice recentre
   Left grip             run, or hold a long gun's front with your other hand
-  Right grip, held      let go of the weapon to set how it sits in your hand
+  Right grip, held      let go of the weapon to set how it sits in your hand;
+                        right stick sizes it, left stick sizes your other hand
+  Dual magnums          each trigger fires the pistol in its own hand (vr_akimbo 0: off)
   Grip over a shoulder  next / previous weapon      Grip at your hip   the magnum
   Both grips at your shoulders                      the fists
   Swing a fist          punch (harder the faster you swing)

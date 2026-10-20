@@ -45,6 +45,9 @@
 static cvar_t *vr_aim = NULL;
 static qboolean vr_said_aiming = false;
 
+// the hand whose pistol an akimbo shot is from, while it is being fired, or -1
+static int vr_shot_hand = -1;
+
 qboolean Player::VRWeaponPose(Vector *pos, Vector *angles, float *scale, qboolean *server_effects,
                               qboolean *mirrored, qboolean *still)
 {
@@ -63,6 +66,12 @@ qboolean Player::VRWeaponPose(Vector *pos, Vector *angles, float *scale, qboolea
    if(!vr_aim->value || gravaxis || entnum != 1 || !VR_WeaponPose(origin, ang, &size, &flags))
    {
       return false;
+   }
+
+   // an akimbo shot comes from the pistol in the hand that fired it
+   if(vr_shot_hand >= 0)
+   {
+      VR_WeaponHandPose(vr_shot_hand, origin, ang, &size);
    }
 
    if(!vr_said_aiming)
@@ -720,4 +729,85 @@ qboolean VR_HeadView(Player *player, float yaw, Vector *start, Vector *forward)
       Vector(angles[0], angles[1] + yaw, angles[2]).AngleVectors(forward, NULL, NULL);
    }
    return true;
+}
+
+// ---------------------------------------------------------------------------
+
+//
+// SiN Gold VR: the dual magnums held akimbo (the renderer's vr_akimbo), a pistol
+// in each hand and each trigger firing its own. Their fire animations shoot both
+// pistols, one after the other, from the same "barrel" bone; held akimbo, the
+// first shot of an animation is the pistol of the hand that pulled - or, with
+// both triggers held, the two in turn - and the second is not fired. A pull
+// costs one round, not two.
+//
+static int   vr_akimbo_last_hand = VR_HAND_RIGHT;
+static int   vr_akimbo_last_clip = -1;
+static float vr_akimbo_last_time = -1.0f;
+
+qboolean VR_AkimboShoot(Weapon *weapon, Sentient *owner)
+{
+   float origin[3];
+   float angles[3];
+   float scale;
+   int   flags;
+   int   clip;
+   int   hand;
+
+   vr_shot_hand = -1;
+   if(!weapon || !owner || owner->entnum != 1 || !VR_WeaponPose(origin, angles, &scale, &flags) ||
+      !(flags & VR_AKIMBO))
+   {
+      if(weapon)
+      {
+         weapon->SetAmmo("Bullet10mm", 2, 0);
+      }
+      return true;
+   }
+
+   weapon->SetAmmo("Bullet10mm", 1, 0);
+
+   // the animation's other shot, from the same pull
+   clip = weapon->ClipAmmo();
+   if(clip == vr_akimbo_last_clip && level.time - vr_akimbo_last_time < 0.3f)
+   {
+      return false;
+   }
+   vr_akimbo_last_clip = clip;
+   vr_akimbo_last_time = level.time;
+
+   if((flags & VR_TRIGGER_LEFT) && (flags & VR_TRIGGER_RIGHT))
+   {
+      hand = vr_akimbo_last_hand == VR_HAND_LEFT ? VR_HAND_RIGHT : VR_HAND_LEFT;
+   }
+   else if(flags & VR_TRIGGER_LEFT)
+   {
+      hand = VR_HAND_LEFT;
+   }
+   else if(flags & VR_TRIGGER_RIGHT)
+   {
+      hand = VR_HAND_RIGHT;
+   }
+   else
+   {
+      hand = (flags & VR_LAST_TRIGGER_LEFT) ? VR_HAND_LEFT : VR_HAND_RIGHT;
+   }
+
+   vr_akimbo_last_hand = hand;
+   vr_shot_hand = hand;
+   return true;
+}
+
+void VR_AkimboShotDone(void)
+{
+   vr_shot_hand = -1;
+}
+
+void VR_AkimboBarrel(float offset[3])
+{
+   // the pistols sit either side of the model's middle, +y the left one
+   if(vr_shot_hand == VR_HAND_LEFT ? offset[1] < 0.0f : (vr_shot_hand == VR_HAND_RIGHT && offset[1] > 0.0f))
+   {
+      offset[1] = -offset[1];
+   }
 }

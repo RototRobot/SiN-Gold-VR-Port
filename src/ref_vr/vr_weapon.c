@@ -24,6 +24,8 @@
 #define ADJUST_HOLD_MS 800 /* how long the grip is held before the weapon lets go */
 #define SCALE_MIN 0.05f
 #define SCALE_MAX 3.0f
+#define OTHER_HAND_MIN 0.25f /* vr_other_hand_scale's range */
+#define OTHER_HAND_MAX 4.0f
 #define STEADY_REACH 0.25f /* metres: how near the fore-end the other hand takes hold */
 #define STEADY_SHORTEST 0.05f /* metres: hands nearer than this give no direction */
 
@@ -262,6 +264,9 @@ static cvar_t *vr_punch;
 static cvar_t *vr_punch_speed;
 static cvar_t *vr_two_hand;
 static cvar_t *vr_other_hand;
+static cvar_t *vr_other_hand_scale;   /* the other hand's size, against the fists' own */
+static cvar_t *vr_other_hand_follow;  /* 1: and grown or shrunk with the weapon */
+static cvar_t *vr_akimbo;             /* the dual magnums fire from each hand's trigger */
 static cvar_t *vr_weapon_arm;
 static cvar_t *vr_weapon_fill;
 static cvar_t *vr_weapon_idle;
@@ -427,6 +432,9 @@ void vr_weapon_startup(void)
 	vr_punch_speed = vr_cvar("vr_punch_speed", "2", CVAR_ARCHIVE);
 	vr_two_hand = vr_cvar("vr_two_hand", "1", CVAR_ARCHIVE);
 	vr_other_hand = vr_cvar("vr_other_hand", "1", CVAR_ARCHIVE);
+	vr_other_hand_scale = vr_cvar("vr_other_hand_scale", "1", CVAR_ARCHIVE);
+	vr_other_hand_follow = vr_cvar("vr_other_hand_follow", "0", CVAR_ARCHIVE);
+	vr_akimbo = vr_cvar("vr_akimbo", "1", CVAR_ARCHIVE);
 	vr_weapon_arm = vr_cvar("vr_weapon_arm", "0", CVAR_ARCHIVE);
 	vr_weapon_fill = vr_cvar("vr_weapon_fill", "1", CVAR_ARCHIVE);
 	vr_weapon_idle = vr_cvar("vr_weapon_idle", "0", CVAR_ARCHIVE);
@@ -470,6 +478,12 @@ static float base_yaw;
 static int base_valid;
 static vr_pose_t world_aim;    /* the weapon in the world, as drawn */
 static int world_aim_valid;
+static vr_pose_t world_aim_other; /* the other hand's half of one held in both */
+static int world_aim_other_valid;
+
+/* Akimbo (vr_akimbo): each trigger fires the dual magnums' pistol in its own hand. */
+static int trigger_held[2];
+static int last_trigger = -1;
 static int placing;            /* between a publish and the end of that frame */
 static int said_hands_drawn;
 static int placed_this_frame;  /* the weapon was put in the hand this frame */
@@ -493,6 +507,7 @@ static struct
 	placement_t frozen[2];
 	float anchor[2][3];
 	float stick;
+	float other_stick;         /* the other hand's stick: sizes the other hand */
 	DWORD last_tick;
 } adjust;
 
@@ -636,6 +651,11 @@ void vr_weapon_adjust_stick(float y)
 	adjust.stick = y;
 }
 
+void vr_weapon_adjust_other_stick(float y)
+{
+	adjust.other_stick = y;
+}
+
 int vr_weapon_adjusting(void)
 {
 	return adjust.active;
@@ -688,6 +708,17 @@ static void run_adjust(void)
 		float seconds = (now - adjust.last_tick) / 1000.0f;
 
 		adjust.last_tick = now;
+
+		/* The other stick sizes the other hand, the same way. */
+		if (fabsf(adjust.other_stick) > 0.2f && !two_arms() && vr_other_hand_scale)
+		{
+			float size = vr_other_hand_scale->value * (float)exp(adjust.other_stick * seconds * 0.693147);
+			char value[32];
+
+			size = size < OTHER_HAND_MIN ? OTHER_HAND_MIN : (size > OTHER_HAND_MAX ? OTHER_HAND_MAX : size);
+			sprintf(value, "%.3f", size);
+			vr_cvar_set("vr_other_hand_scale", value);
+		}
 		if (fabsf(adjust.stick) > 0.2f)
 		{
 			/* Up to twice or half the size a second, about where the hand was. */
@@ -1031,6 +1062,12 @@ void vr_weapon_feedback(int kind, int hand, float strength)
 {
 	static const char *const heavy[] = { "shotgun", "rlaunch", "srifle", "quantum", "spgun" };
 	int h = (hand == LEFT || hand == RIGHT) ? hand : gun_hand();
+
+	/* akimbo, the pistol that went off is the one in the hand that last pulled */
+	if (hand != LEFT && hand != RIGHT && vr_weapon_akimbo() && last_trigger >= 0)
+	{
+		h = last_trigger;
+	}
 	int i, big = 0;
 
 	strength = strength < 0.0f ? 0.0f : (strength > 1.0f ? 1.0f : strength);
@@ -1338,8 +1375,45 @@ void vr_weapon_publish(void)
 		flags |= SINVR_WEAPON_STILL;
 	}
 
+	/* Akimbo: which triggers are held, and each pistol's place, so the game can
+	   fire the one in the hand that pulled. */
+	if (vr_weapon_akimbo())
+	{
+		flags |= SINVR_AKIMBO;
+		flags |= trigger_held[LEFT] ? SINVR_TRIGGER_LEFT : 0;
+		flags |= trigger_held[RIGHT] ? SINVR_TRIGGER_RIGHT : 0;
+		flags |= last_trigger == LEFT ? SINVR_LAST_TRIGGER_LEFT : 0;
+		for (hand = 0; hand < 2; ++hand)
+		{
+			if (placed[hand].valid)
+			{
+				vr_pose_angles(&placed[hand].pose, angles);
+				vr_poses_weapon_hand(hand, placed[hand].pose.origin, angles, placed[hand].scale);
+			}
+		}
+	}
+
 	vr_pose_angles(&placed[gun].pose, angles);
 	vr_poses_weapon(placed[gun].pose.origin, angles, placed[gun].scale, flags);
+}
+
+int vr_weapon_akimbo(void)
+{
+	return vr_akimbo && vr_akimbo->value != 0.0f && current && current->info->two_arms &&
+		strcmp(current->key, "dualmagnum") == 0;
+}
+
+void vr_weapon_trigger(int hand, int down)
+{
+	if (hand != LEFT && hand != RIGHT)
+	{
+		return;
+	}
+	trigger_held[hand] = down;
+	if (down)
+	{
+		last_trigger = hand;
+	}
 }
 
 void vr_weapon_end_frame(void)
@@ -1347,6 +1421,7 @@ void vr_weapon_end_frame(void)
 	placing = 0;
 	placed_this_frame = 0;
 	world_aim_valid = 0;
+	world_aim_other_valid = 0;
 	base_valid = 0;
 	fore_valid = 0;
 	fist_placed = 0;
@@ -1482,6 +1557,23 @@ static void put_in_hand(entity_t *e, const placement_t *p, const float vieworg[3
 		world_aim = world;
 		world_aim_valid = 1;
 	}
+	else if (p == &placed[other_hand()])
+	{
+		world_aim_other = world;
+		world_aim_other_valid = 1;
+	}
+}
+
+int vr_weapon_world_aim_other(float origin[3], float forward[3])
+{
+	if (!world_aim_other_valid || !placed_this_frame)
+	{
+		return 0;
+	}
+
+	memcpy(origin, world_aim_other.origin, sizeof(float) * 3);
+	memcpy(forward, world_aim_other.axis[0], sizeof(float) * 3);
+	return 1;
 }
 
 int vr_weapon_world_aim(float origin[3], float forward[3])
@@ -1619,6 +1711,22 @@ static void hide_modelled_arm(const entity_t *gun)
  * when there is nothing to draw - no fists model, the fists themselves out
  * (they have both arms), or that hand not tracked.
  */
+/* How much bigger than the fists' own the other hand is drawn: vr_other_hand_scale,
+   and with vr_other_hand_follow as much again as the weapon is now against its
+   first guess, so a gun made bigger brings the hand with it. */
+static float other_hand_size(void)
+{
+	float size = vr_other_hand_scale ? vr_other_hand_scale->value : 1.0f;
+
+	size = size < OTHER_HAND_MIN ? OTHER_HAND_MIN : (size > OTHER_HAND_MAX ? OTHER_HAND_MAX : size);
+	if (vr_other_hand_follow && vr_other_hand_follow->value != 0.0f && current && current->info->scale > 0.0f &&
+		placed[gun_hand()].valid && placed[gun_hand()].scale > 0.0f)
+	{
+		size *= placed[gun_hand()].scale / current->info->scale;
+	}
+	return size;
+}
+
 static int dress_other_hand(entity_t *out, const entity_t *gun, const float vieworg[3], float yaw)
 {
 	int hand = other_hand();
@@ -1638,6 +1746,17 @@ static int dress_other_hand(entity_t *out, const entity_t *gun, const float view
 		return 0;
 	}
 	grip_setting(fists, hand, &relative, &p.scale);
+	{
+		/* bigger or smaller about the hand: the model's offset from it too */
+		float size = other_hand_size();
+		int i;
+
+		for (i = 0; i < 3; ++i)
+		{
+			relative.origin[i] *= size;
+		}
+		p.scale *= size;
+	}
 	if (steady.active && placed[gun_hand()].valid)
 	{
 		/* holding the weapon: the hand goes with it */

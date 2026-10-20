@@ -26,6 +26,12 @@
 /* The view weapon's idle animation should be held still. */
 #define VR_WEAPON_STILL 0x4
 
+/* The dual magnums held akimbo: which triggers are held, and which was last. */
+#define VR_AKIMBO 0x8
+#define VR_TRIGGER_LEFT 0x10
+#define VR_TRIGGER_RIGHT 0x20
+#define VR_LAST_TRIGGER_LEFT 0x40
+
 /*
  * A hand, in the frame the renderer recentred: origin in game units from the
  * player's eyes, +x the way the player's body faces, +y to their left, +z up,
@@ -46,6 +52,10 @@ int VR_HeadPose(float origin[3], float angles[3]);
  * VR_WEAPON_STILL. Returns 0 when the weapon is not in the hand.
  */
 int VR_WeaponPose(float origin[3], float angles[3], float *scale, int *flags);
+
+/* One hand's half of a weapon held in both - the dual magnums akimbo - in the
+   same frame, at the size it is drawn. Returns 0 if that hand has none. */
+int VR_WeaponHandPose(int hand, float origin[3], float angles[3], float *scale);
 
 /*
  * The last punch a hand threw by swinging: its number, which grows by one with

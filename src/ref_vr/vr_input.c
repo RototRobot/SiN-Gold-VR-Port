@@ -281,6 +281,9 @@ static int said_weapon_buttons;
  * button. vr_bind_top_other and vr_bind_top_gun rebind them.
  */
 static action_t top_other = { "top_other", "Other hand's top button", KIND_BUTTON, "invuse" };
+static int akimbo_held[2];  /* each hand's trigger, while the dual magnums are akimbo */
+static int akimbo_attack;   /* +attack has been sent for them */
+
 static action_t top_gun = { "top_gun", "Gun hand's top button", KIND_BUTTON, "weaponuse" };
 static int snap_armed = 1;
 static int said_no_snap;
@@ -920,6 +923,31 @@ static void press_action(int index, int down, int menu)
 		return;
 	}
 
+	/* Akimbo: both triggers fire, each its own pistol (vr_weapon.c says the game
+	   which); one +attack is held while either is. */
+	if (!menu && (index == ACT_FIRE || index == ACT_USE) && (vr_weapon_akimbo() || akimbo_attack))
+	{
+		int gun = vr_weapon_left_handed() ? SINVR_HAND_LEFT : SINVR_HAND_RIGHT;
+		int hand = index == ACT_FIRE ? gun : !gun;
+		int was = akimbo_held[0] || akimbo_held[1];
+
+		akimbo_held[hand] = down;
+		vr_weapon_trigger(hand, down);
+		if (down && !was)
+		{
+			vr_command("+attack");
+			akimbo_attack = 1;
+		}
+		else if (was && !akimbo_held[0] && !akimbo_held[1])
+		{
+			vr_command("-attack");
+			akimbo_attack = 0;
+		}
+		vrlog("    input: %s %s -> the %s pistol", actions[index].name, down ? "pressed" : "let go",
+			hand == SINVR_HAND_LEFT ? "left" : "right");
+		return;
+	}
+
 	/* The top buttons cycle weapons only if vr_weapon_buttons says so: the
 	   shoulders do it now, and the buttons do what vr_bind_top_* say. */
 	if (!menu && (index == ACT_WEAPON_NEXT || index == ACT_WEAPON_PREV) &&
@@ -1242,15 +1270,19 @@ static void read_sticks(XrSession session, int menu)
 		vr_vignette_motion(0.0f);
 		vr_joy_set(0.0f, 0.0f, 0.0f);
 		vr_weapon_adjust_stick(0.0f);
+		vr_weapon_adjust_other_stick(0.0f);
 		navigate_menu(forward, side);
 		return;
 	}
 
-	/* While the weapon is being adjusted, the turning stick sizes it instead. */
+	/* While the weapon is being adjusted, the turning stick sizes it instead,
+	   and the moving stick the other hand. */
 	vr_weapon_adjust_stick(turn_y);
+	vr_weapon_adjust_other_stick(move_y);
 	if (vr_weapon_adjusting())
 	{
 		turn = 0.0f;
+		forward = side = 0.0f;
 	}
 
 	/* Forward is the way the head - or the hand - points: the stick is turned by

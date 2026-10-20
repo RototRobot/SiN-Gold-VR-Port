@@ -235,6 +235,27 @@ int VR_WeaponPose(float origin[3], float angles[3], float *scale, int *flags)
 	return 1;
 }
 
+int VR_WeaponHandPose(int hand, float origin[3], float angles[3], float *scale)
+{
+	const sinvr_poses_t *p;
+
+	if ((hand != VR_HAND_LEFT && hand != VR_HAND_RIGHT) || !tracking())
+	{
+		return 0;
+	}
+
+	p = poses;
+	if (!p->weapon_hand_valid[hand] || p->weapon_hand_scale[hand] <= 0.0f)
+	{
+		return 0;
+	}
+
+	memcpy(origin, p->weapon_hand_origin[hand], sizeof(float) * 3);
+	memcpy(angles, p->weapon_hand_angles[hand], sizeof(float) * 3);
+	*scale = p->weapon_hand_scale[hand];
+	return 1;
+}
+
 /*
  * Says once, and again after a break, that the renderer is sending poses. The
  * game prints it so that a player - or a log - can see the link is up without

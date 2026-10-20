@@ -35,4 +35,14 @@ qboolean VR_UseInventoryItem(Player *player, const char *name);
    otherwise, leaving start and forward alone. */
 qboolean VR_HeadView(Player *player, float yaw, Vector *start, Vector *forward);
 
+/* The dual magnums held akimbo (DualMagnum::Shoot, Weapon::MuzzleOffset).
+   VR_AkimboShoot is asked before each shot: false to leave it out (the
+   animation's second pistol), true to fire it, from the pistol in the hand that
+   pulled - GunPosition and MuzzleOffset (VR_AkimboBarrel) follow that hand until
+   VR_AkimboShotDone. Without akimbo it changes nothing. */
+class Weapon;
+qboolean VR_AkimboShoot(Weapon *weapon, Sentient *owner);
+void VR_AkimboShotDone(void);
+void VR_AkimboBarrel(float offset[3]);
+
 #endif /* VR_GAME_H */
