@@ -14,6 +14,7 @@ This weapon is given to the player when he picks up a second magnum
 #include "g_local.h"
 #include "dualmagnum.h"
 #include "magnum.h"
+#include "game_vr/vr_game.h"
 
 CLASS_DECLARATION(BulletWeapon, DualMagnum, NULL);
 
@@ -86,8 +87,13 @@ void DualMagnum::ReadyWeapon(void)
 
 void DualMagnum::Shoot(Event *ev)
 {
+   // SiN Gold VR: held akimbo, a pull fires the pistol in the hand that pulled
+   if(!VR_AkimboShoot(this, owner))
+      return;
+
    NextAttack(0.2);
    FireBullets(1, Vector(10, 10, 10), 12, 24, DAMAGE_BULLET, MOD_MAGNUM, false);
+   VR_AkimboShotDone();
 }
 
 void DualMagnum::SecondaryUse(Event *ev)

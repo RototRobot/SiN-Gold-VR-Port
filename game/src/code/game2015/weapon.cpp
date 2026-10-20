@@ -298,6 +298,8 @@ Vector Weapon::MuzzleOffset()
                // a left-handed player's weapon is drawn mirrored, barrel and all
                if(vr_mirrored)
                   offset[1] = -offset[1];
+               // and an akimbo pistol's barrel is on its own hand's side
+               VR_AkimboBarrel(offset.vec3());
                return offset;
             }
 
