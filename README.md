@@ -394,6 +394,8 @@ New to the code? Start with [docs/HANDOFF.md](docs/HANDOFF.md). Background:
   port, a label - appear on both sides. They are only there while a gun idles or fires; raising,
   lowering and reloading show the gun as built. `vr_fill_<weapon> 0` turns one off.
 - **Your other hand is a fist** on a long gun: it is the only hand model the game has.
+- **Akimbo with both triggers held** uses the game's own two-gun model: the left pistol's muzzle flash
+  sits a little off the gun, and the rebuilt side of each pistol can shift slightly as they fire.
 - **A left-handed weapon is lit as its mirror image** was.
 - **Crouching is measured from where you recentred.** Recentre standing up straight; seated, crouch with
   the button (and `vr_crouch 0` if leaning forward ever crouches you).
