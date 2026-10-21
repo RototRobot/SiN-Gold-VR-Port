@@ -29,6 +29,7 @@ public:
    DualMagnum();
    virtual void     ReadyWeapon()            override;
    virtual void     Shoot(Event *ev);
+   virtual void     Fire()                   override;   // SiN Gold VR: the model for the pull
    virtual void     SecondaryUse(Event *ev)  override;
    virtual qboolean Drop()                   override;
 

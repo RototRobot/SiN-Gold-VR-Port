@@ -40,7 +40,7 @@ void DualMagnum::ReadyWeapon(void)
    if(weaponstate != WEAPON_HOLSTERED)
       return;
 
-   // SiN Gold VR: held akimbo, a single magnum's model in each hand (vr_game.cpp)
+   // SiN Gold VR: held akimbo, the model they are drawn with (vr_game.cpp)
    VR_AkimboModel(this, owner);
 
    weaponstate = WEAPON_RAISING;
@@ -88,9 +88,17 @@ void DualMagnum::ReadyWeapon(void)
    RandomAnimate(animname.c_str(), EV_Weapon_DoneRaising);
 }
 
+// SiN Gold VR: held akimbo, one magnum's model for a pull of one trigger, their
+// own for both together (vr_game.cpp)
+void DualMagnum::Fire(void)
+{
+   VR_AkimboModel(this, owner);
+   BulletWeapon::Fire();
+}
+
 void DualMagnum::Shoot(Event *ev)
 {
-   // SiN Gold VR: held akimbo, a pull fires the pistol in the hand that pulled
+   // SiN Gold VR: held akimbo, the shot comes from the hand that pulled
    if(!VR_AkimboShoot(this, owner))
       return;
 
