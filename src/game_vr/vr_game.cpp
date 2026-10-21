@@ -734,16 +734,38 @@ qboolean VR_HeadView(Player *player, float yaw, Vector *start, Vector *forward)
 // ---------------------------------------------------------------------------
 
 //
-// SiN Gold VR: the dual magnums held akimbo (the renderer's vr_akimbo), a pistol
-// in each hand and each trigger firing its own. Their fire animations shoot both
-// pistols, one after the other, from the same "barrel" bone; held akimbo, the
-// first shot of an animation is the pistol of the hand that pulled - or, with
-// both triggers held, the two in turn - and the second is not fired. A pull
-// costs one round, not two.
+// SiN Gold VR: the dual magnums held akimbo (the renderer's vr_akimbo), a magnum
+// in each hand and each trigger firing its own. Their own view model fires both
+// pistols in every animation, so held akimbo they wear the single magnum's
+// (VR_AkimboModel), which the renderer draws in each hand: a pull is one shot,
+// from the magnum of the hand that pulled - or, with both triggers held, the two
+// in turn - for one round.
 //
 static int   vr_akimbo_last_hand = VR_HAND_RIGHT;
-static int   vr_akimbo_last_clip = -1;
-static float vr_akimbo_last_time = -1.0f;
+static int   vr_akimbo_model_entnum = -1;   // the weapon wearing the single magnum
+
+void VR_AkimboModel(Weapon *weapon, Sentient *owner)
+{
+   float    origin[3];
+   float    angles[3];
+   float    scale;
+   int      flags = 0;
+   qboolean akimbo;
+
+   if(!weapon)
+   {
+      return;
+   }
+
+   akimbo = owner && owner->entnum == 1 && VR_WeaponPose(origin, angles, &scale, &flags) && (flags & VR_AKIMBO);
+   if(akimbo == (vr_akimbo_model_entnum == weapon->entnum))
+   {
+      return;
+   }
+
+   weapon->SetModels("dualmagnum_w.def", akimbo ? "view_magnum.def" : "view_dualmagnum.def");
+   vr_akimbo_model_entnum = akimbo ? weapon->entnum : -1;
+}
 
 qboolean VR_AkimboShoot(Weapon *weapon, Sentient *owner)
 {
@@ -751,7 +773,6 @@ qboolean VR_AkimboShoot(Weapon *weapon, Sentient *owner)
    float angles[3];
    float scale;
    int   flags;
-   int   clip;
    int   hand;
 
    vr_shot_hand = -1;
@@ -766,15 +787,6 @@ qboolean VR_AkimboShoot(Weapon *weapon, Sentient *owner)
    }
 
    weapon->SetAmmo("Bullet10mm", 1, 0);
-
-   // the animation's other shot, from the same pull
-   clip = weapon->ClipAmmo();
-   if(clip == vr_akimbo_last_clip && level.time - vr_akimbo_last_time < 0.3f)
-   {
-      return false;
-   }
-   vr_akimbo_last_clip = clip;
-   vr_akimbo_last_time = level.time;
 
    if((flags & VR_TRIGGER_LEFT) && (flags & VR_TRIGGER_RIGHT))
    {

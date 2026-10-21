@@ -30,6 +30,10 @@ void vr_holster_set_draw(vr_draw_stretch_pic_t stretch_pic, vr_draw_char_t draw_
    or the game is not sending what the player carries. */
 int vr_holster_open(int kind);
 
+/* The class of the weapon the game says the player has out, or NULL if the game
+   is not saying: the dual magnums are "DualMagnum" whichever model they show. */
+const char *vr_holster_current_weapon(void);
+
 /* Which menu is open, or 0. */
 int vr_holster_open_kind(void);
 

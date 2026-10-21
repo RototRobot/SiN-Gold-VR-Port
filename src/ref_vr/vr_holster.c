@@ -154,6 +154,17 @@ int vr_holster_open(int kind)
 	return 1;
 }
 
+const char *vr_holster_current_weapon(void)
+{
+	if (!have_latest || GetTickCount() - latest_at > STALE_MS || latest.current_weapon < 0 ||
+		latest.current_weapon >= latest.weapon_count)
+	{
+		return NULL;
+	}
+	latest.weapons[latest.current_weapon].name[sizeof(latest.weapons[0].name) - 1] = '\0';
+	return latest.weapons[latest.current_weapon].name;
+}
+
 int vr_holster_open_kind(void)
 {
 	return menu.kind;

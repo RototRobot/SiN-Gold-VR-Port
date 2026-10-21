@@ -12,6 +12,7 @@
 #include "vr_math.h"
 #include "vr_poses.h"
 #include "vr_weapon.h"
+#include "vr_holster.h"
 #include "vrlog.h"
 
 #define PITCH 0
@@ -189,6 +190,13 @@ typedef struct
 	int map[6][2];
 	unsigned steady;
 } idle_info_t;
+
+/* view_magnum.def's animations, by number: the fire and the main idle, plain and
+   silenced - for the akimbo magnum that is not firing. */
+#define MAGNUM_FIRE 0
+#define MAGNUM_IDLE1 1
+#define MAGNUM_SILFIRE 6
+#define MAGNUM_SILIDLE1 7
 
 static const idle_info_t idle_table[] = {
 	{ "punch",       3, { { 5, 5 }, { 6, 5 }, { 7, 5 } }, 0x00FF },
@@ -1314,7 +1322,7 @@ void vr_weapon_publish(void)
 	{
 		vr_pose_t relative;
 
-		if (!hands[hand].valid || (hand != gun && !two_arms()))
+		if (!hands[hand].valid || (hand != gun && !two_arms() && !vr_weapon_akimbo()))
 		{
 			continue;
 		}
@@ -1375,11 +1383,15 @@ void vr_weapon_publish(void)
 		flags |= SINVR_WEAPON_STILL;
 	}
 
-	/* Akimbo: which triggers are held, and each pistol's place, so the game can
-	   fire the one in the hand that pulled. */
-	if (vr_weapon_akimbo())
+	/* Akimbo: wanted (the game then gives the dual magnums the single magnum's
+	   model, one in each hand), which triggers are held, and each pistol's place,
+	   so the game can fire the one in the hand that pulled. */
+	if (vr_akimbo && vr_akimbo->value != 0.0f)
 	{
 		flags |= SINVR_AKIMBO;
+	}
+	if (vr_weapon_akimbo())
+	{
 		flags |= trigger_held[LEFT] ? SINVR_TRIGGER_LEFT : 0;
 		flags |= trigger_held[RIGHT] ? SINVR_TRIGGER_RIGHT : 0;
 		flags |= last_trigger == LEFT ? SINVR_LAST_TRIGGER_LEFT : 0;
@@ -1397,10 +1409,14 @@ void vr_weapon_publish(void)
 	vr_poses_weapon(placed[gun].pose.origin, angles, placed[gun].scale, flags);
 }
 
+/* The dual magnums, held akimbo: the game's weapon is them, and the model the
+   client draws is the single magnum the game gives them for it. */
 int vr_weapon_akimbo(void)
 {
-	return vr_akimbo && vr_akimbo->value != 0.0f && current && current->info->two_arms &&
-		strcmp(current->key, "dualmagnum") == 0;
+	const char *weapon = vr_holster_current_weapon();
+
+	return vr_akimbo && vr_akimbo->value != 0.0f && current && strcmp(current->key, "magnum") == 0 &&
+		weapon && _stricmp(weapon, "DualMagnum") == 0;
 }
 
 void vr_weapon_trigger(int hand, int down)
@@ -1681,7 +1697,7 @@ static void fill_one_arm(const entity_t *e, int hand)
 /* The arm built into the weapon's model, left out unless vr_weapon_arm says
    otherwise; and the side of it that was never made, filled in unless
    vr_weapon_fill says otherwise. */
-static void hide_modelled_arm(const entity_t *gun)
+static void hide_modelled_arm(const entity_t *gun, vr_gl_tracking_t *track)
 {
 	const idle_info_t *anims = idle_info(current ? current->key : NULL);
 
@@ -1701,7 +1717,7 @@ static void hide_modelled_arm(const entity_t *gun)
 			at_rest |= gun->anim == anims->map[k][0] || gun->anim == anims->map[k][1];
 		}
 		vr_gl_fill_model_at(gun->origin, current->info->middle * gun->scale, current->info->keep,
-			current->info->keep_count, &current->track, at_rest);
+			current->info->keep_count, track, at_rest);
 	}
 }
 
@@ -1735,7 +1751,7 @@ static int dress_other_hand(entity_t *out, const entity_t *gun, const float view
 	vr_pose_t relative;
 
 	if (!fist_model || (vr_other_hand && vr_other_hand->value == 0.0f) || !current || two_arms() ||
-		current->info->own_hands || !hands[hand].valid)
+		current->info->own_hands || vr_weapon_akimbo() || !hands[hand].valid)
 	{
 		return 0;
 	}
@@ -2072,12 +2088,43 @@ static void __fastcall add_view_weapon(entity_t *gun)
 		real_add_entity(&other);
 	}
 
+	/* Akimbo: a magnum in each hand (the game swaps the dual magnums' model for
+	   the single one's). The client's entity - whose model commands put the
+	   flash on its barrel and play its sound - goes in the hand that fired last;
+	   a copy of it in the other rests on its idle while that one fires, and
+	   otherwise does what it does (raising, reloading). The left one is the
+	   right one mirrored, as a left-handed player's is. */
+	if (vr_weapon_akimbo() && placed[LEFT].valid && placed[RIGHT].valid)
+	{
+		entity_t other = *gun;
+		int rest;
+
+		hand = last_trigger >= 0 ? last_trigger : gun_hand();
+		rest = hand == LEFT ? RIGHT : LEFT;
+		other.id = NEW_ENTITY_ID; /* the flash the client attaches finds the real one by its id */
+		put_in_hand(&other, &placed[rest], sin_vieworg, yaw);
+		if (rest == LEFT)
+		{
+			vr_gl_mirror_model_at(other.origin);
+			mirror_axis(&other);
+		}
+		if (other.anim == MAGNUM_FIRE || other.anim == MAGNUM_SILFIRE)
+		{
+			other.anim = other.anim == MAGNUM_SILFIRE ? MAGNUM_SILIDLE1 : MAGNUM_IDLE1;
+			other.frame = other.oldframe = 0;
+			other.backlerp = 0.0f;
+		}
+		hold_idle(&other);
+		hide_modelled_arm(&other, &current->arm_track[rest]);
+		real_add_entity(&other);
+	}
+
 	put_in_hand(gun, &placed[hand], sin_vieworg, yaw);
 	if (two_arms())
 	{
 		keep_one_arm(gun, hand);
 	}
-	else if (mirror_weapon())
+	else if (vr_weapon_akimbo() ? hand == LEFT : mirror_weapon())
 	{
 		vr_gl_mirror_model_at(gun->origin);
 		mirror_axis(gun);
@@ -2091,7 +2138,7 @@ static void __fastcall add_view_weapon(entity_t *gun)
 		float backlerp = gun->backlerp;
 
 		hold_idle(gun);
-		hide_modelled_arm(gun);
+		hide_modelled_arm(gun, vr_weapon_akimbo() ? &current->arm_track[hand] : &current->track);
 		real_add_entity(gun);
 		gun->anim = anim;
 		gun->frame = frame;
@@ -2321,7 +2368,7 @@ void vr_weapon_to_hand(refdef_t *fd)
 		vr_gl_mirror_model_at(gun->origin);
 	}
 	hold_idle(gun);
-	hide_modelled_arm(gun);
+	hide_modelled_arm(gun, current ? &current->track : NULL);
 	placed_this_frame = 1;
 	say_placed("moved in the renderer");
 }
