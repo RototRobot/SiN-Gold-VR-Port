@@ -736,13 +736,14 @@ qboolean VR_HeadView(Player *player, float yaw, Vector *start, Vector *forward)
 //
 // SiN Gold VR: the dual magnums held akimbo (the renderer's vr_akimbo), a magnum
 // in each hand and each trigger firing its own. Their own view model fires both
-// pistols in every animation, so held akimbo they wear the single magnum's
-// (VR_AkimboModel), which the renderer draws in each hand: a pull is one shot,
-// from the magnum of the hand that pulled - or, with both triggers held, the two
-// in turn - for one round.
+// pistols in every animation, so a pull with one trigger wears the single
+// magnum's (VR_AkimboModel, at each Fire and as they are drawn), which the
+// renderer draws in each hand, and costs one round; with both triggers held it
+// is their own again, both pistols firing, two rounds. A shot comes from the
+// pistol of the hand that pulled - with both held, the two in turn.
 //
-static int   vr_akimbo_last_hand = VR_HAND_RIGHT;
-static int   vr_akimbo_model_entnum = -1;   // the weapon wearing the single magnum
+static int vr_akimbo_last_hand = VR_HAND_RIGHT;
+static int vr_akimbo_single_entnum = -1;   // the weapon wearing the single magnum
 
 void VR_AkimboModel(Weapon *weapon, Sentient *owner)
 {
@@ -750,21 +751,23 @@ void VR_AkimboModel(Weapon *weapon, Sentient *owner)
    float    angles[3];
    float    scale;
    int      flags = 0;
-   qboolean akimbo;
+   qboolean single;
 
    if(!weapon)
    {
       return;
    }
 
-   akimbo = owner && owner->entnum == 1 && VR_WeaponPose(origin, angles, &scale, &flags) && (flags & VR_AKIMBO);
-   if(akimbo == (vr_akimbo_model_entnum == weapon->entnum))
+   single = owner && owner->entnum == 1 && VR_WeaponPose(origin, angles, &scale, &flags) &&
+            (flags & VR_AKIMBO) && !((flags & VR_TRIGGER_LEFT) && (flags & VR_TRIGGER_RIGHT));
+   weapon->SetAmmo("Bullet10mm", single ? 1 : 2, 0);
+   if(single == (vr_akimbo_single_entnum == weapon->entnum))
    {
       return;
    }
 
-   weapon->SetModels("dualmagnum_w.def", akimbo ? "view_magnum.def" : "view_dualmagnum.def");
-   vr_akimbo_model_entnum = akimbo ? weapon->entnum : -1;
+   weapon->SetModels("dualmagnum_w.def", single ? "view_magnum.def" : "view_dualmagnum.def");
+   vr_akimbo_single_entnum = single ? weapon->entnum : -1;
 }
 
 qboolean VR_AkimboShoot(Weapon *weapon, Sentient *owner)
@@ -779,14 +782,8 @@ qboolean VR_AkimboShoot(Weapon *weapon, Sentient *owner)
    if(!weapon || !owner || owner->entnum != 1 || !VR_WeaponPose(origin, angles, &scale, &flags) ||
       !(flags & VR_AKIMBO))
    {
-      if(weapon)
-      {
-         weapon->SetAmmo("Bullet10mm", 2, 0);
-      }
       return true;
    }
-
-   weapon->SetAmmo("Bullet10mm", 1, 0);
 
    if((flags & VR_TRIGGER_LEFT) && (flags & VR_TRIGGER_RIGHT))
    {
@@ -809,7 +806,6 @@ qboolean VR_AkimboShoot(Weapon *weapon, Sentient *owner)
    vr_shot_hand = hand;
    return true;
 }
-
 void VR_AkimboShotDone(void)
 {
    vr_shot_hand = -1;

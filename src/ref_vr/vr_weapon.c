@@ -198,6 +198,11 @@ typedef struct
 #define MAGNUM_SILFIRE 6
 #define MAGNUM_SILIDLE1 7
 
+/* How much nearer the model's middle each of the dual magnums' pistols is than
+   the single magnum's own: the same mesh, measured off the two models' first idle
+   frames (5.76 on the right, 5.86 on the left). */
+#define DUAL_PISTOL_IN 5.8f
+
 static const idle_info_t idle_table[] = {
 	{ "punch",       3, { { 5, 5 }, { 6, 5 }, { 7, 5 } }, 0x00FF },
 	{ "magnum",      4, { { 1, 1 }, { 2, 1 }, { 7, 7 }, { 8, 7 } }, 0x01C7 },
@@ -1090,7 +1095,8 @@ void vr_weapon_feedback(int kind, int hand, float strength)
 		   (the owner felt every other magnum shot, with all of them sent), so
 		   nothing here is shorter than a tenth of a second. */
 		vr_input_haptic(h, big ? 0.14f : 0.10f, (big ? 0.6f : 0.4f) + 0.4f * strength);
-		if (steady.active)
+		/* the other hand holds it too - or fires its own, both akimbo triggers held */
+		if (steady.active || (vr_weapon_akimbo() && trigger_held[LEFT] && trigger_held[RIGHT]))
 		{
 			vr_input_haptic(h == LEFT ? RIGHT : LEFT, big ? 0.12f : 0.10f, (big ? 0.4f : 0.25f) + 0.3f * strength);
 		}
@@ -1332,6 +1338,34 @@ void vr_weapon_publish(void)
 		placed[hand].valid = 1;
 	}
 
+	/* Akimbo on the dual magnums' own model (both triggers held): each half goes
+	   where that hand's single magnum is, so the guns stay put as the model
+	   changes. The dual model's pistols are the single magnum's own, DUAL_PISTOL_IN
+	   nearer the middle, the left one its mirror image. */
+	if (vr_weapon_akimbo() && two_arms())
+	{
+		weapon_t *single = find_weapon("magnum");
+
+		for (hand = 0; single && hand < 2; ++hand)
+		{
+			vr_pose_t relative;
+			float in;
+			int i;
+
+			if (!hands[hand].valid)
+			{
+				continue;
+			}
+			grip_setting(single, hand, &relative, &placed[hand].scale);
+			vr_pose_compose(&hands[hand].frame, &relative, &placed[hand].pose);
+			in = (hand == RIGHT ? -DUAL_PISTOL_IN : DUAL_PISTOL_IN) * placed[hand].scale;
+			for (i = 0; i < 3; ++i)
+			{
+				placed[hand].pose.origin[i] += placed[hand].pose.axis[1][i] * in;
+			}
+		}
+	}
+
 	run_adjust();
 	if (adjust.active)
 	{
@@ -1410,12 +1444,14 @@ void vr_weapon_publish(void)
 }
 
 /* The dual magnums, held akimbo: the game's weapon is them, and the model the
-   client draws is the single magnum the game gives them for it. */
+   client draws is the single magnum the game gives them for a pull of one trigger,
+   or their own while both triggers are held. */
 int vr_weapon_akimbo(void)
 {
 	const char *weapon = vr_holster_current_weapon();
 
-	return vr_akimbo && vr_akimbo->value != 0.0f && current && strcmp(current->key, "magnum") == 0 &&
+	return vr_akimbo && vr_akimbo->value != 0.0f && current &&
+		(strcmp(current->key, "magnum") == 0 || strcmp(current->key, "dualmagnum") == 0) &&
 		weapon && _stricmp(weapon, "DualMagnum") == 0;
 }
 
@@ -2094,7 +2130,7 @@ static void __fastcall add_view_weapon(entity_t *gun)
 	   a copy of it in the other rests on its idle while that one fires, and
 	   otherwise does what it does (raising, reloading). The left one is the
 	   right one mirrored, as a left-handed player's is. */
-	if (vr_weapon_akimbo() && placed[LEFT].valid && placed[RIGHT].valid)
+	if (vr_weapon_akimbo() && !two_arms() && placed[LEFT].valid && placed[RIGHT].valid)
 	{
 		entity_t other = *gun;
 		int rest;
@@ -2124,7 +2160,7 @@ static void __fastcall add_view_weapon(entity_t *gun)
 	{
 		keep_one_arm(gun, hand);
 	}
-	else if (vr_weapon_akimbo() ? hand == LEFT : mirror_weapon())
+	else if (vr_weapon_akimbo() ? hand == LEFT : mirror_weapon())  /* two_arms is the case above */
 	{
 		vr_gl_mirror_model_at(gun->origin);
 		mirror_axis(gun);
@@ -2138,7 +2174,7 @@ static void __fastcall add_view_weapon(entity_t *gun)
 		float backlerp = gun->backlerp;
 
 		hold_idle(gun);
-		hide_modelled_arm(gun, vr_weapon_akimbo() ? &current->arm_track[hand] : &current->track);
+		hide_modelled_arm(gun, vr_weapon_akimbo() && !two_arms() ? &current->arm_track[hand] : &current->track);
 		real_add_entity(gun);
 		gun->anim = anim;
 		gun->frame = frame;

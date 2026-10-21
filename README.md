@@ -96,7 +96,7 @@ all come from the runtime.
 - **Haptics** for shots, punches and the quantum destabilizer's charge.
 - **Left-handed mode**: the mirror image of all of it.
 - **Akimbo dual magnums**: a magnum in each hand, each trigger firing its own - with its own recoil,
-  flash and crosshair.
+  flash and crosshair - and both together play the game's own two-gun animation.
 - **Wages of Sin's own weapons** too: the dual magnums in both hands, a guided missile steered with
   your hand or your head, and the rest.
 
@@ -302,7 +302,7 @@ on), bindable to any console command.
 | `vr_other_hand` | 1 | Draw the hand without the weapon, as the fists' arm for that hand, placed the way the fists are. 0 leaves it out. |
 | `vr_other_hand_scale` | 1 | The size of that other hand against the fists' own. The other stick sets it while you adjust a weapon. |
 | `vr_other_hand_follow` | 0 | 1 also grows or shrinks the other hand with the weapon: a gun made 20% bigger than its first guess brings the hand 20% bigger too. |
-| `vr_akimbo` | 1 | With Wages of Sin's dual magnums out, a single magnum is drawn in each hand and each trigger fires its own, one round a pull, with its own recoil, flash and crosshair; both triggers held fire them in turn. Takes effect as they are drawn. The other trigger is not `use` while they are out. 0 fires them both from the gun hand's trigger, as the game does. |
+| `vr_akimbo` | 1 | With Wages of Sin's dual magnums out, a single magnum is drawn in each hand and each trigger fires its own, one round a pull, with its own recoil, flash and crosshair; with both triggers held they are the game's own dual magnums, both firing in turn. Both are held where your magnum grip says. Takes effect as they are drawn. The other trigger is not `use` while they are out. 0 fires them both from the gun hand's trigger, as the game does. |
 | `vr_weapon_fill` | 1 | Rebuild the side of each gun that SiN never made - its right side, which the original camera never saw - as its left side reflected. 0 shows the guns as they were built. |
 | `vr_fill_<weapon>` | 1, 0 for the chaingun | The same for one weapon, for any that look wrong mirrored. The chaingun is off: it has a box on its left side only. |
 | `vr_weapon_idle` | 0 | The weapon's idle animation - breathing and swaying - is held still, since the weapon already moves with your hand. 1 lets it play. Firing, reloading and switching still animate. |
