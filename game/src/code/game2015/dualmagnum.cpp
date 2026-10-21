@@ -40,6 +40,9 @@ void DualMagnum::ReadyWeapon(void)
    if(weaponstate != WEAPON_HOLSTERED)
       return;
 
+   // SiN Gold VR: held akimbo, a single magnum's model in each hand (vr_game.cpp)
+   VR_AkimboModel(this, owner);
+
    weaponstate = WEAPON_RAISING;
 
    AttachGun();
