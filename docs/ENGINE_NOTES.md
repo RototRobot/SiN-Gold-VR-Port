@@ -631,3 +631,14 @@ still ahead.
 2. Map string file offsets to VAs using the section table, then search the disassembly for `push <va>h`.
 3. Name QGL pointers by binding each pushed `"glXxx"` string to the call that follows it. The compiler
    schedules the *next* push before the pointer stores, so pairing a store with the nearest push is off by one.
+
+## The GOG build (2026-12-08)
+
+- **Only sin.exe differs.** GOG's SiN Gold has the same ref_gl.dll, game modules and paks as Steam's
+  (same SHA-256); its sin.exe is 1,436,160 bytes against Steam's 1,445,888, PE timestamp 0x5E701CF0
+  against 0x5E3B9EE5 - the same source built again, the code moved by up to 0x1750.
+- **Every place the mod hooks was found in it** by matching 40 bytes round Steam's (addresses and call
+  offsets masked): all 16 matched once, and each hooked call's target in GOG is the function matched
+  on its own. key_dest is at +0x3888C4 (the scan finds it). `src/ref_vr/vr_sinexe.c` holds both
+  builds' places, chosen by the timestamp; an unknown build gets Steam's, which the hooks check and refuse.
+- Desk, both builds: every hook reports in, key_dest found, stereo on.

@@ -3,6 +3,7 @@
 
 #include "ref_vr.h"
 #include "vr_hook.h"
+#include "vr_sinexe.h"
 #include "vr_turn.h"
 #include "vrlog.h"
 
@@ -18,8 +19,8 @@
  * the same address. Both joystick instructions have to name it before it is
  * believed.
  */
-#define SIN_JOYSTICK_ADDS_YAW 0x9B8C8
-#define SIN_JOYSTICK_STORES_YAW 0x9B8D0
+#define SIN_JOYSTICK_ADDS_YAW (vr_sin_build()->joystick_adds_yaw)
+#define SIN_JOYSTICK_STORES_YAW (vr_sin_build()->joystick_stores_yaw)
 
 static float *sin_yaw;
 static cvar_t *vr_fake_snap;

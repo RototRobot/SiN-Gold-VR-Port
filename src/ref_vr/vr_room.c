@@ -6,6 +6,7 @@
 
 #include "ref_vr.h"
 #include "vr_hook.h"
+#include "vr_sinexe.h"
 #include "vr_room.h"
 #include "vr_view.h"
 #include "vrlog.h"
@@ -56,10 +57,10 @@
  * CL_PredictMovement (+0x12DCB) before it draws, so a command is predicted
  * for the first time in the frame it is built.
  */
-#define SIN_FINISH_MOVE_CALL 0xF11B
-#define SIN_FINISH_MOVE 0xEC50
-#define SIN_PREDICT_PMOVE_CALL 0x15F2D
-#define SIN_PMOVE 0x84EE0
+#define SIN_FINISH_MOVE_CALL (vr_sin_build()->finish_move_call)
+#define SIN_FINISH_MOVE (vr_sin_build()->finish_move)
+#define SIN_PREDICT_PMOVE_CALL (vr_sin_build()->predict_pmove_call)
+#define SIN_PMOVE (vr_sin_build()->pmove)
 
 /* SiN's q_shared.h, as sin.exe's code has it laid out (the asserts below). */
 typedef struct

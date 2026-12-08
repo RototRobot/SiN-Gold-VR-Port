@@ -25,6 +25,8 @@ add_library(ref_vr SHARED
 	vr_poses.c
 	vr_poses.h
 	vr_room.c
+	vr_sinexe.c
+	vr_sinexe.h
 	vr_room.h
 	../shared/sinvr_poses.h
 	vr_view.c

@@ -123,7 +123,9 @@ contains `sin.exe`, keeping the folders. Steam's default:
 C:\Program Files (x86)\Steam\steamapps\common\SiN 1\
 ```
 
-(On Steam: right-click SiN Gold → Manage → Browse local files.)
+(On Steam: right-click SiN Gold → Manage → Browse local files. GOG installs to `C:\GOG Games\Sin Gold\` by default.)
+
+Both the Steam and the GOG release are supported, with every feature.
 
 | File | What it is |
 |---|---|

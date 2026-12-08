@@ -7,6 +7,7 @@
 #include "ref_vr.h"
 #include "vr_gl.h"
 #include "vr_hook.h"
+#include "vr_sinexe.h"
 #include "vr_input.h"
 #include "vr_view.h"
 #include "vr_math.h"
@@ -1947,14 +1948,14 @@ static void say_placed(const char *how)
  *   The "shootbullets" command calls CL_ShootBullets at +0x1A707: it traces
  *   from the player's eye along the entity's angles and draws the impacts.
  */
-#define SIN_ADD_VIEW_WEAPON_CALL 0x747F
-#define SIN_ADD_ENTITY 0x25520
-#define SIN_SHOOT_BULLETS_CALL 0x1A707
-#define SIN_SHOOT_BULLETS 0x208F0
-#define SIN_USES_VIEWORG 0x718C          /* addss xmm1, [cl.refdef.vieworg] */
-#define SIN_USES_VIEWYAW 0x726E          /* addss xmm1, [cl.refdef.viewangles + 4] */
-#define SIN_SETS_COMMAND_ENTITY 0x7572   /* mov [the entity running commands], eax */
-#define SIN_READS_BONE_SCALE 0x194DD     /* movss xmm0, [0.3], in the attach command */
+#define SIN_ADD_VIEW_WEAPON_CALL (vr_sin_build()->add_view_weapon_call)
+#define SIN_ADD_ENTITY (vr_sin_build()->add_entity)
+#define SIN_SHOOT_BULLETS_CALL (vr_sin_build()->shoot_bullets_call)
+#define SIN_SHOOT_BULLETS (vr_sin_build()->shoot_bullets)
+#define SIN_USES_VIEWORG (vr_sin_build()->uses_vieworg)          /* addss xmm1, [cl.refdef.vieworg] */
+#define SIN_USES_VIEWYAW (vr_sin_build()->uses_viewyaw)          /* addss xmm1, [cl.refdef.viewangles + 4] */
+#define SIN_SETS_COMMAND_ENTITY (vr_sin_build()->sets_command_entity)   /* mov [the entity running commands], eax */
+#define SIN_READS_BONE_SCALE (vr_sin_build()->reads_bone_scale)     /* movss xmm0, [0.3], in the attach command */
 
 /*
  * The model's client commands - the muzzle flash (attach), tracers and shell
@@ -1998,8 +1999,8 @@ static void mirror_axis(entity_t *e)
  * call passes the count of words and the words on the stack, and the caller
  * pops them.
  */
-#define SIN_VIEW_COMMANDS_CALL 0x7580
-#define SIN_PROCESS_COMMANDS 0x191E0
+#define SIN_VIEW_COMMANDS_CALL (vr_sin_build()->view_commands_call)
+#define SIN_PROCESS_COMMANDS (vr_sin_build()->process_commands)
 #define MAX_COMMAND_WORDS 64
 
 static void *real_process_commands;
