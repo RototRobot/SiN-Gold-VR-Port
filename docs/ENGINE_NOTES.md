@@ -263,6 +263,13 @@ does the movement work itself. The console says `joystick detected` where it use
   compares it with 1 (`key_console`) and sets it to 0 (`key_game`) beside a `Cvar_SetValue("paused", 0)`.
   Of its 50 references, the writes are 0, 1, 2, 4 and 5 - so SiN extended Quake II's four-value enum.
   Measured at runtime: **0 during play, 5 while the menu is up**, back to 0 when it closes.
+- **Found by its code, not its address (2026-12-08).** A player on another build of sin.exe (Virtual
+  Desktop, Quest 3; the weapon, turning and roomscale checks all said "not the build") could not use
+  the menu at all: the fixed address held some other value in 0-7, so the mod took every menu for play,
+  the buttons sent game commands and the sticks came out as MWHEELDOWN. `ref_vr` now finds it as the
+  one address the handler writes 0 to straight after `push "paused"` (`68 <paused> C7 05 <addr> 0`)
+  and compares with 1 within 0x60 bytes (`83 3D <addr> 01`). On the Steam build that is exactly one
+  match, at 0x42781F, giving +0x38AAA4. No match, or two, and the mod falls back to guessing.
 - **There is no `togglemenu` command.** The string is not in the binary, and sending it goes to the
   server and comes back as chat. The stock config binds it to escape anyway, which works because the
   engine handles the escape *key* itself. `menu_main`, `menu_loadgame`, `menu_quit` and the other

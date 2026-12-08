@@ -519,22 +519,99 @@ static void update_stereo(void)
  * world that is still being rendered, through its own draw calls, so there is
  * nothing in the renderer's own traffic that says so.
  *
- * The address came from the toggleconsole handler (docs/ENGINE_NOTES.md) and
- * belongs to this build of sin.exe, so it is checked before it is believed: in
- * the module, and holding one of the values SiN writes. Anything else and the
- * reading is dropped for good, leaving the guess below.
+ * It is found by the code that uses it rather than by a fixed address, so that
+ * any build of sin.exe will do: the toggleconsole handler (docs/ENGINE_NOTES.md)
+ * pushes the "paused" string for Cvar_SetValue and sets key_dest to 0 in the
+ * next instruction - push "paused"; mov dword ptr [key_dest], 0 - and compares
+ * it with 1 a few instructions later. Exactly one address has to answer to all
+ * of that, and then hold one of the values SiN writes; anything else and the
+ * reading is dropped for good, leaving the guess below. (A build that kept the
+ * address but not the code - none is known - would be missed, not misread.)
+ * On the Steam build it is sin.exe+0x38AAA4.
  */
-#define SIN_KEY_DEST_RVA 0x38AAA4
 #define SIN_KEY_DEST_MAX 7
+#define KEY_DEST_REACH 0x60  /* how far after the write the comparison is looked for */
 
 static const volatile int *g_key_dest;
 static int g_key_dest_checked;
 static int g_key_dest_last = -1;
 
+/* The address of the one "paused" string in the image, or 0. */
+static DWORD find_paused_string(const BYTE *base, DWORD size)
+{
+	static const char wanted[] = "\0paused";
+	DWORD i, found = 0;
+	int count = 0;
+
+	for (i = 0; i + sizeof(wanted) < size; ++i)
+	{
+		if (memcmp(base + i, wanted, sizeof(wanted)) == 0)
+		{
+			found = (DWORD)(size_t)(base + i + 1);
+			count++;
+		}
+	}
+	return count == 1 ? found : 0;
+}
+
+static DWORD scan_key_dest(const BYTE *base, const IMAGE_NT_HEADERS *nt)
+{
+	const IMAGE_SECTION_HEADER *section = IMAGE_FIRST_SECTION(nt);
+	DWORD paused = find_paused_string(base, nt->OptionalHeader.SizeOfImage);
+	DWORD found = 0;
+	int s;
+
+	if (!paused)
+	{
+		return 0;
+	}
+
+	for (s = 0; s < nt->FileHeader.NumberOfSections; ++s, ++section)
+	{
+		const BYTE *code = base + section->VirtualAddress;
+		DWORD size = section->Misc.VirtualSize, i, j;
+
+		if (!(section->Characteristics & IMAGE_SCN_CNT_CODE))
+		{
+			continue;
+		}
+
+		for (i = 0; i + 15 + KEY_DEST_REACH + 8 < size; ++i)
+		{
+			DWORD address;
+
+			/* push "paused"; mov dword ptr [address], 0 */
+			if (code[i] != 0x68 || *(const DWORD *)(code + i + 1) != paused || code[i + 5] != 0xC7 ||
+				code[i + 6] != 0x05 || *(const DWORD *)(code + i + 11) != 0)
+			{
+				continue;
+			}
+			address = *(const DWORD *)(code + i + 7);
+
+			/* and soon after, cmp dword ptr [address], 1 */
+			for (j = i + 15; j < i + 15 + KEY_DEST_REACH; ++j)
+			{
+				if (code[j] == 0x83 && code[j + 1] == 0x3D && *(const DWORD *)(code + j + 2) == address &&
+					code[j + 6] == 1)
+				{
+					if (found && found != address)
+					{
+						return 0; /* two answers is none */
+					}
+					found = address;
+					break;
+				}
+			}
+		}
+	}
+	return found;
+}
+
 static void find_key_dest(void)
 {
 	const BYTE *base = (const BYTE *)GetModuleHandleA(NULL);
 	const IMAGE_NT_HEADERS *nt;
+	DWORD address;
 
 	g_key_dest_checked = 1;
 	if (!base)
@@ -543,23 +620,25 @@ static void find_key_dest(void)
 	}
 
 	nt = (const IMAGE_NT_HEADERS *)(base + ((const IMAGE_DOS_HEADER *)base)->e_lfanew);
-	if (nt->Signature != IMAGE_NT_SIGNATURE ||
-		SIN_KEY_DEST_RVA + sizeof(int) > nt->OptionalHeader.SizeOfImage)
+	address = nt->Signature == IMAGE_NT_SIGNATURE ? scan_key_dest(base, nt) : 0;
+	if (!address || address < (DWORD)(size_t)base ||
+		address + sizeof(int) > (DWORD)(size_t)base + nt->OptionalHeader.SizeOfImage)
 	{
-		vr_printf("VR: this sin.exe is not the build the menu detection knows - "
+		vr_printf("VR: this sin.exe's key focus could not be found - "
 			"the controllers will guess when a menu is up");
 		return;
 	}
 
-	g_key_dest = (const volatile int *)(base + SIN_KEY_DEST_RVA);
+	g_key_dest = (const volatile int *)(size_t)address;
 	if (*g_key_dest < 0 || *g_key_dest > SIN_KEY_DEST_MAX)
 	{
 		g_key_dest = NULL;
 		vr_printf("VR: sin.exe's key focus is not where it was expected - "
 			"the controllers will guess when a menu is up");
+		return;
 	}
+	vrlog("VR: sin.exe's key focus found at sin.exe+0x%X", address - (DWORD)(size_t)base);
 }
-
 float vr_worldscale_units(void)
 {
 	return vr_worldscale && vr_worldscale->value > 1.0f ? vr_worldscale->value : 39.37f;
