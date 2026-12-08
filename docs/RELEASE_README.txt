@@ -81,6 +81,8 @@ and A/X on their own)
   Both grips at your shoulders                      the fists
   Swing a fist          punch (harder the faster you swing)
 
+VR SETTINGS are in the game's own menus: Controls, Game Options, VR Settings...
+
 Every setting is a console command or variable - vr_vignette, vr_snap_turn, vr_left_handed and the
 rest - saved in sinvr\players\blade\config.cfg (sinvr2015\... for Wages of Sin). The full list, and
 how everything works, is in the README on the project's page.
@@ -89,8 +91,8 @@ how everything works, is in the README on the project's page.
 UNINSTALLING
 
 Delete ref_vr.dll, openxr_loader.dll, the four "SiN VR" launchers and the sinvr and sinvr2015
-folders from the SiN Gold folder. (sinvr2015\locale is only a link to the game's own 2015\locale:
-deleting the link leaves that folder alone.)
+folders from the SiN Gold folder. (sinvr2015\locale holds the menus the mod writes and links to the game's own 2015\locale
+folders: deleting it deletes the links, not the game's files.)
 
 
 IF SOMETHING GOES WRONG

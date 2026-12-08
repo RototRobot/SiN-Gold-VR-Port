@@ -642,3 +642,15 @@ still ahead.
   on its own. key_dest is at +0x3888C4 (the scan finds it). `src/ref_vr/vr_sinexe.c` holds both
   builds' places, chosen by the timestamp; an unknown build gets Steam's, which the hooks check and refuse.
 - Desk, both builds: every hook reports in, key_dest found, stereo on.
+
+## The menus are text, read from the game folder's locale first (2026-12-08)
+
+- **SiN's menus are `locale\<lang>\menus\main.mnu` and `main_alt.mnu`**, plain text: `menulevel` screens of
+  `menuitem` / `slideritem <cvar> <low> <high> <default> <notches>` / `listitem <cvar> <default>` (the
+  cvar set to the line chosen) items, with `localdata` for what to show, `helpdata` for F1's box and
+  `actionitem` (`pushmenu`, `popmenu`, `stuffcmd`). There is no include.
+- **The game folder's locale is searched first, file by file, then base's.** A `main.mnu` in
+  `sinvr\locale\en\menus` replaces SiN's, and every other menu still comes from `base\locale`.
+- **It is read after the renderer's Init.** Written there (`vr_menu.c`), it is used on the very first start.
+- Desk, flat, both games, Steam and GOG: Controls → Game Options → VR Settings..., both pages, a list
+  changed and saved to config.cfg on quitting; Wages of Sin's New Game still offers both adventures.

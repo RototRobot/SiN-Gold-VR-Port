@@ -60,12 +60,28 @@ if ($Uninstall) {
     }
     Remove-Item $manifest
 
-    # The link to Wages of Sin's locale folder goes as a link: rmdir on a
-    # junction takes the link alone, where a recursive delete would follow it.
-    $link = Join-Path $GameDir "sinvr2015\locale"
-    if ((Test-Path $link) -and ((Get-Item $link -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-        cmd /c rmdir "$link" | Out-Null
+    # Wages of Sin's locale folder: its links go as links - rmdir on a junction
+    # takes the link alone, where a recursive delete would follow it into the
+    # game's own 2015\locale - and then the folders, which hold only what the
+    # mod wrote (its menus). 1.0.3 and before had one link for all of it.
+    $locale = Join-Path $GameDir "sinvr2015\locale"
+    if ((Test-Path $locale) -and ((Get-Item $locale -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        cmd /c rmdir "$locale" | Out-Null
         Write-Host "removed  sinvr2015\locale (the link; 2015\locale is untouched)"
+    }
+    elseif (Test-Path $locale) {
+        foreach ($language in Get-ChildItem $locale -Directory -Force) {
+            foreach ($part in Get-ChildItem $language.FullName -Directory -Force) {
+                if ($part.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                    cmd /c rmdir "$($part.FullName)" | Out-Null
+                }
+            }
+        }
+        # no links left in it now, so a recursive delete stays in the mod's folder
+        if (-not (Get-ChildItem $locale -Recurse -Force | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint })) {
+            cmd /c rmdir /s /q "$locale" | Out-Null
+            Write-Host "removed  sinvr2015\locale (its links, and the menus the mod wrote; 2015\locale is untouched)"
+        }
     }
 
     foreach ($folder in @("sinvr2015", "sinvr")) {
@@ -114,12 +130,26 @@ Install-StagedFile "sinvr2015\gamex86.pdb" -Optional
 
 # The engine finds menus, dialogue and their pictures in <game folder>\locale,
 # by the folder's own name, so without this the expansion would show SiN's
-# menus - whose New Game starts SiN, not Wages of Sin. A junction, so nothing
-# of the game's is copied or changed.
-$link = Join-Path $GameDir "sinvr2015\locale"
-if (-not (Test-Path $link)) {
-    New-Item -ItemType Junction -Path $link -Target (Join-Path $GameDir "2015\locale") | Out-Null
-    Write-Host "linked   sinvr2015\locale -> 2015\locale"
+# menus - whose New Game starts SiN, not Wages of Sin. sinvr2015\locale is the
+# mod's own: each language links (a junction, nothing of the game's copied or
+# changed) to 2015\locale's dialogue and pictures, and ref_vr.dll writes its
+# menus with the VR settings in. 1.0.3 and before linked all of locale; that
+# link goes first, as a link.
+$locale = Join-Path $GameDir "sinvr2015\locale"
+if ((Test-Path $locale) -and ((Get-Item $locale -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    cmd /c rmdir "$locale" | Out-Null
+    Write-Host "unlinked sinvr2015\locale (the old link to 2015\locale)"
+}
+foreach ($language in Get-ChildItem (Join-Path $GameDir "2015\locale") -Directory) {
+    $mine = Join-Path $locale $language.Name
+    New-Item -ItemType Directory -Force $mine | Out-Null
+    foreach ($part in Get-ChildItem $language.FullName -Directory) {
+        $link = Join-Path $mine $part.Name
+        if ($part.Name -ne "menus" -and -not (Test-Path $link)) {
+            New-Item -ItemType Junction -Path $link -Target $part.FullName | Out-Null
+            Write-Host "linked   sinvr2015\locale\$($language.Name)\$($part.Name) -> 2015\locale\$($language.Name)\$($part.Name)"
+        }
+    }
 }
 
 . (Join-Path $PSScriptRoot "launchers.ps1")

@@ -29,6 +29,7 @@
 #include "vr_turn.h"
 #include "vr_vignette.h"
 #include "vr_holster.h"
+#include "vr_menu.h"
 #include "vr_weapon.h"
 #include "vr_gesture.h"
 #include "vr_view.h"
@@ -700,6 +701,9 @@ static int vr_Init(void *hinstance, void *wndproc)
 	record_call(RE_INIT);
 	register_cvars();
 	protect_vid_ref(1);
+
+	/* The VR settings in the game's own menus, before the engine reads them. */
+	vr_menu_write();
 
 	/* ref_gl asks for a quad-buffer pixel format when cl_stereo is set, and
 	   switches cl_stereo off when it cannot have one. Keep it off until Init

@@ -32,6 +32,8 @@ add_library(ref_vr SHARED
 	vr_view.c
 	vr_view.h
 	vr_holster.c
+	vr_menu.c
+	vr_menu.h
 	vr_holster.h
 	vr_vignette.c
 	vr_vignette.h

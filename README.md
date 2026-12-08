@@ -236,6 +236,13 @@ with both. Let go and it follows the gun hand alone.
 
 ## Configuration
 
+**The everyday settings are in the game's own menus:** Controls → Game Options → **VR Settings...**
+holds turning, movement, the comfort vignette, roomscale and crouching, the ladder helper, left-handed
+mode and swapped sticks (with an item that applies those two), recentring, and a second page for
+weapons and hands. Your controllers drive it like the rest of SiN's menus, F1 shows each item's help,
+and the game saves what you choose. The mod adds the screens to a copy of the game's own menu file in
+its own folder each time it starts; nothing of the game's is changed.
+
 Every setting is a console variable, changed in the console (`~`) or in the config with the game
 closed, and saved in `sinvr\players\blade\config.cfg` (`sinvr2015\players\blade\config.cfg` for Wages of
 Sin - the two games keep their own). Each button is a cvar too (`vr_bind_fire`, `vr_bind_jump` and so
